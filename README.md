@@ -34,7 +34,7 @@ Cloudflare Worker，再由你的 AI agent（或你自己的脚本）判断买哪
 
 ## 第二步：从 RoutineHub 安装快捷指令
 
-两个快捷指令在 RoutineHub 发布（搜索 Parkster CarPlay / CarPlay Disconnect），
+两个快捷指令在 RoutineHub 发布：[Parkster CarPlay Auto Parking](https://routinehub.co/shortcut/27352/)、[CarPlay Disconnect Trigger Test](https://routinehub.co/shortcut/27353/)，
 点 Get Shortcut 导入。导入时会依次问你 Worker 地址、EVENT_TOKEN
 （正式版还问车载 Wi-Fi 名），按文末「导入时要填什么」填，
 不用手动改任何占位符。
