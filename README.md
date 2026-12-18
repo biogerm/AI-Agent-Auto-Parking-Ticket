@@ -110,3 +110,18 @@ shortcuts sign --mode anyone --input Parkster-Disconnect-Test.shortcut --output 
 ## 免责
 
 自用折腾方案，买错票/漏买的罚单自己承担。先手动验证几次再全自动。
+
+## 导入时要填什么（Import Questions）
+
+两个快捷指令导入时会依次问你，不用手动改占位符：
+
+1. **Worker 地址**：部署 `worker.js` 后 Cloudflare 给的地址，
+   形如 `https://parkster-events.你的子域.workers.dev`，不要带结尾斜杠。
+2. **EVENT_TOKEN**：自己生成一串随机字符当口令。生成方法任选：
+   - 终端：`openssl rand -hex 16`
+   - 或随便敲一长串字母数字（至少 16 位，别用生日/密码）。
+   填进导入问题后，把**同一串**设为 Worker 的 Secret `EVENT_TOKEN`
+   （Cloudflare 控制台 → 你的 Worker → Settings → Variables and Secrets）。
+   两边不一致事件会被拒（401）。
+3. **车载 Wi-Fi 名**（仅正式版）：连上车后 iPhone 设置 → Wi-Fi 里
+   当前连接的名字，靠它判断出发/到达。
