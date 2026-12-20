@@ -1,7 +1,7 @@
 // Parkster auto-parking event endpoint
 // Events stored in ONE KV key ("events") so polling /events is a single
 // KV read (free tier: 100k reads/day) instead of a list op (1k/day).
-// GET  /ping?k=TOKEN&type=arrive|depart&lat=&lng=&ssid=&street=&src=
+// GET  /ping?k=TOKEN&type=arrive|depart&lat=&lng=&alt=&ssid=&street=&src=
 // POST /event {type,lat,lng,address,ts} (Bearer)   GET /events (Bearer)
 // POST /ack {id} (Bearer)                          GET /health
 async function load(env){ const v=await env.EVENTS.get("events"); return v?JSON.parse(v):[]; }
@@ -19,9 +19,10 @@ export default {
       const event = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,8), type,
         lat: parseFloat(url.searchParams.get("lat"))||null,
         lng: parseFloat(url.searchParams.get("lng"))||null,
+        alt: parseFloat(url.searchParams.get("alt"))||null,
         address: url.searchParams.get("street")||null,
         ssid: url.searchParams.get("ssid")||null,
-        src: url.searchParams.get("src")||null,
+        src: url.searchParams.get("src")||null, seq: parseInt(url.searchParams.get("seq"))||0,
         ts: new Date().toISOString(), received: new Date().toISOString(), acked: false };
       const events = await load(env); events.push(event); await save(env, events);
       return json({ ok: true, id: event.id });
@@ -32,7 +33,7 @@ export default {
       const body = await req.json().catch(() => null);
       if (!body || !["arrive","depart"].includes(body.type)) return json({ error: "bad type" }, 400);
       const event = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,8), type: body.type,
-        lat: body.lat??null, lng: body.lng??null, address: body.address??null,
+        lat: body.lat??null, lng: body.lng??null, alt: body.alt??null, address: body.address??null,
         ts: body.ts??new Date().toISOString(), received: new Date().toISOString(), acked: false };
       const events = await load(env); events.push(event); await save(env, events);
       return json({ ok: true, id: event.id });
