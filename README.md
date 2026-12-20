@@ -107,3 +107,17 @@ Cloudflare Worker，再由你的 AI agent（或你自己的脚本）判断买哪
 为什么：CarPlay 断开时人已走出约 10–20 米，单点定位偏在行走方向上。
 后台用 `backtrack.js` 对 6 点做最小二乘行走方向，沿反方向回推 15 米估车位，
 高度区分停车楼楼层/露天/路边。Worker v3 存 seq/alt，旧版兼容。
+
+## v3.2 气压高度（2026-12-21）
+
+定位快捷指令每点多采两个数：Actions app 的 Get Elevation（气压计海拔，米）
+和 Get Barometric Pressure（hPa），随 `elev=`/`pressure=` 发 Worker。
+**依赖免费 Actions app**（Sindre Sorhus），装好打开一次、允许 Motion & Fitness；
+原生快捷指令读不了气压计，GPS Altitude 室内为空。
+
+Worker 聚合时对逆推车位点查 Open-Meteo 地面高程（中心 + 50/100/200m 八方向
+半径采样，一次调用），事件多带 `phoneElev/pressure/groundElev/groundSpread/
+heightDiff/heightVerdict/heightConfidence`。判据：手机海拔与地面差绝对值 >8m
+→ `indoor_likely`（楼内/地下/山体停车楼）；≤5m → `roadside_likely`；中间
+`uncertain`。半径 spread >15m 说明地形陡（如悬崖边停车楼），置信降为 low，
+结合已知地点表用，不单独定案。

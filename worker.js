@@ -10,6 +10,11 @@
 // 10-20m from the car, plus the Shortcut's 5s SSID-settle delay). Without
 // this, the 30s poller can act on seq 0 alone and dedupe the rest away.
 // If seq 5 never arrives, /events flushes the pending samples after 30s.
+// v3.2: each sample also carries elev (Actions Get Elevation, barometer m)
+// and pressure (hPa). On flush, ground elevation at the backtracked point is
+// fetched from Open-Meteo (centre + 50/100/200m x 8 directions, one call).
+// |phoneElev-ground| > 8m => likely inside/underground/hillside garage;
+// within 5m => roadside; spread>15m (steep terrain) lowers confidence.
 async function load(env){ const v=await env.EVENTS.get("events"); return v?JSON.parse(v):[]; }
 async function save(env,events){ const cutoff=Date.now()-86400000;
   const kept=events.filter(e=>Date.parse(e.received)>cutoff).slice(-100);
@@ -32,16 +37,49 @@ function backtrack(samples, backMeters=20){
     alt:s[0].alt, method:"backtrack", backMeters, samples:n,
     walkDirDeg:(Math.atan2(ux,uy)*180/Math.PI+360)%360};
 }
+
+const median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[Math.floor(b.length/2)]:null;};
+async function groundElevation(lat,lng){
+  try{
+    const pts=[[lat,lng]];
+    for(const r of [50,100,200]) for(let i=0;i<8;i++){
+      const th=i*Math.PI/4;
+      pts.push([lat+Math.cos(th)*r/111320, lng+Math.sin(th)*r/(111320*Math.cos(lat*Math.PI/180))]);
+    }
+    const q=`latitude=${pts.map(x=>x[0].toFixed(6)).join(",")}&longitude=${pts.map(x=>x[1].toFixed(6)).join(",")}`;
+    const res=await fetch(`https://api.open-meteo.com/v1/elevation?${q}`);
+    if(!res.ok) return null;
+    const e=(await res.json()).elevation?.filter(x=>typeof x==="number");
+    if(!e?.length) return null;
+    return {center:e[0],min:Math.min(...e),median:median(e),max:Math.max(...e),spread:Math.max(...e)-Math.min(...e)};
+  }catch{ return null; }
+}
+function heightVerdict(phoneElev,ground){
+  if(phoneElev==null||!ground) return {verdict:"unknown",diff:null,confidence:"none"};
+  const diff=Math.round((phoneElev-ground.center)*10)/10;
+  const steep=ground.spread>15;
+  if(Math.abs(diff)>8) return {verdict:"indoor_likely",diff,confidence:steep?"low":"high"};
+  if(Math.abs(diff)<=5) return {verdict:"roadside_likely",diff,confidence:steep?"low":"high"};
+  return {verdict:"uncertain",diff,confidence:"low"};
+}
 async function flushPending(env, pending){
   const est=backtrack(pending.samples);
   if(!est) return null;
   const first=[...pending.samples].sort((a,b)=>a.seq-b.seq)[0];
+  const phoneElev=median(pending.samples.map(x=>x.elev).filter(x=>x!=null));
+  const pressure=median(pending.samples.map(x=>x.pressure).filter(x=>x!=null));
+  const ground=await groundElevation(est.lat,est.lng);
+  const hv=heightVerdict(phoneElev,ground);
   const event={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
     type:"arrive", lat:est.lat, lng:est.lng, alt:est.alt??first.alt??null,
     raw_lat:first.lat, raw_lng:first.lng, address:first.address||null,
     ssid:first.ssid||null, src:"location-v3", seq:5,
     method:est.method, backMeters:est.backMeters, samples:est.samples,
     walkDirDeg:est.walkDirDeg??null,
+    phoneElev, pressure, groundElev:ground?.center??null,
+    groundMin:ground?.min??null, groundMedian:ground?.median??null,
+    groundMax:ground?.max??null, groundSpread:ground?.spread??null,
+    heightDiff:hv.diff, heightVerdict:hv.verdict, heightConfidence:hv.confidence,
     ts:first.received, received:new Date().toISOString(), acked:false};
   const events=await load(env); events.push(event); await save(env,events);
   await env.EVENTS.delete("pending_arrive");
@@ -59,6 +97,8 @@ export default {
         lat: parseFloat(url.searchParams.get("lat"))||null,
         lng: parseFloat(url.searchParams.get("lng"))||null,
         alt: parseFloat(url.searchParams.get("alt"))||null,
+        elev: url.searchParams.get("elev")?parseFloat(url.searchParams.get("elev")):null,
+        pressure: url.searchParams.get("pressure")?parseFloat(url.searchParams.get("pressure")):null,
         address: url.searchParams.get("street")||null,
         ssid: url.searchParams.get("ssid")||null,
         src: url.searchParams.get("src")||null, seq: parseInt(url.searchParams.get("seq"))||0,
@@ -88,9 +128,12 @@ export default {
       const body = await req.json().catch(() => null);
       if (!body || !["arrive","depart"].includes(body.type)) return json({ error: "bad type" }, 400);
       const event = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,8), type: body.type,
-        lat: body.lat??null, lng: body.lng??null, alt: body.alt??null, address: body.address??null,
+        lat: body.lat??null, lng: body.lng??null, alt: body.alt??null,
+        elev: body.elev??null, pressure: body.pressure??null,
+        address: body.address??null, ssid: body.ssid??null,
+        src: body.src??null, seq: body.seq??0,
         ts: body.ts??new Date().toISOString(), received: new Date().toISOString(), acked: false };
-      if (type==="arrive" && event.src==="location-v3") {
+      if (body.type==="arrive" && event.src==="location-v3") {
         let pending=null;
         if (event.seq>0) { const v=await env.EVENTS.get("pending_arrive");
           pending=v?JSON.parse(v):null; }
@@ -105,7 +148,7 @@ export default {
         await env.EVENTS.put("pending_arrive",JSON.stringify(pending));
         return json({ ok:true, pending:true, seq:event.seq });
       }
-      if (type==="depart") await env.EVENTS.delete("pending_arrive");
+      if (body.type==="depart") await env.EVENTS.delete("pending_arrive");
       const events = await load(env); events.push(event); await save(env, events);
       return json({ ok: true, id: event.id });
     }
