@@ -26,9 +26,14 @@ CarPlay 连接/断开
 |---|---|
 | `worker.js` | Cloudflare Worker 全部后端（聚合、逆推、高度判定、事件队列） |
 | `backtrack.js` | 逆推算法的独立参考实现（worker.js 内已含同逻辑） |
-| `AI-Agent-Auto-Parking-Ticket-v4.1.shortcut` | 快捷指令（未签名，导入前需签名，见下；二进制文件不随本仓库文本推送，见 RoutineHub 发布页） |
+| `AI-Agent-Auto-Parking-Ticket-v4.2.shortcut` | 快捷指令（未签名，导入前需签名，见下；二进制文件不随本仓库文本推送，见 RoutineHub 发布页） |
 | `build_shortcut.py` | 由上一版生成当前版的构建脚本（改名+版权头） |
 | `Parkster-Connect.shortcut` / `Parkster-Disconnect-Test.shortcut` | 早期单点版 / 触发器测试版（保留参考） |
+
+**快捷指令 iCloud 链接（v4.2，已签名，点开直接导入）：
+https://www.icloud.com/shortcuts/a35255ec4de74cfb94dd25e15cc96b78**
+导入时填你自己的 Worker 地址 / EVENT_TOKEN / 车载 Wi-Fi 名
+（链接内三项均为占位符，不含任何人的真实值）。
 
 RoutineHub 发布页：[Parkster CarPlay Auto Parking](https://routinehub.co/shortcut/27352/)、
 [CarPlay Disconnect Trigger Test](https://routinehub.co/shortcut/27353/)。
@@ -55,12 +60,14 @@ RoutineHub 发布页：[Parkster CarPlay Auto Parking](https://routinehub.co/sho
 事件都存在单个 KV key `events`（轮询 = 1 次 KV read，省免费额度）；
 arrive 采样暂存 `pending_arrive`，聚合后删除。
 
-## 第二步：签名并导入快捷指令
+## 第二步：导入快捷指令
 
-未签名 `.shortcut` 不能导入。在 Mac 上签名（文件名按实际路径调整）：
+最简单：iPhone 上点开上面的 iCloud 链接直接导入（已签名）。
+也可以用未签名文件自己签名：未签名 `.shortcut` 不能导入，
+在 Mac 上签名（文件名按实际路径调整）：
 
 ```bash
-shortcuts sign --mode anyone --input AI-Agent-Auto-Parking-Ticket-v4.1.shortcut --output AI-Agent-Auto-Parking-Ticket-v4.1-signed.shortcut
+shortcuts sign --mode anyone --input AI-Agent-Auto-Parking-Ticket-v4.2.shortcut --output AI-Agent-Auto-Parking-Ticket-v4.2-signed.shortcut
 ```
 
 把 signed 文件传到 iPhone 打开导入。导入时依次问三项，**不用导入后再改占位符**：
@@ -71,7 +78,7 @@ shortcuts sign --mode anyone --input AI-Agent-Auto-Parking-Ticket-v4.1.shortcut 
 3. **车载 Wi-Fi 名**：连上车后 iPhone 设置 → Wi-Fi 里当前连接的名字。
 
 三项都是多行文本框，粘贴带换行没关系：快捷指令会 strip 空白/尾斜杠。
-打开快捷指令第一项是版权/项目信息文本（不执行），其后三项才是上面三个值。
+打开快捷指令先是两个注释块（版权/GitHub/RoutineHub 与安装说明，不执行），其后三项 Text 才是上面三个值（变量名 Worker URL / EVENT_TOKEN / CarPlay Wi-Fi Name）。
 
 **首次手动运行一次**完成授权：Wi-Fi、定位、Get Elevation、
 Get Barometric Pressure、网络请求各弹一次 Always Allow，选允许。
@@ -87,7 +94,7 @@ Get Barometric Pressure、网络请求各弹一次 Always Allow，选允许。
    没有这一项的系统版本：建两条，Connects 和 Disconnects 各一条，
    都指向同一个快捷指令。
 2. 选 **Run Immediately（立即运行）**，关掉 Notify When Run（运行时通知）。
-3. 动作选 **Run Shortcut → AI-Agent-Auto-Parking-Ticket-v4.1**（你导入的名字）。
+3. 动作选 **Run Shortcut → AI-Agent-Auto-Parking-Ticket-v4.2**（你导入的名字）。
 
 注意：
 
