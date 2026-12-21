@@ -1,3 +1,5 @@
+> **Language / Språk / 语言：** [English](PREAPPROVAL.md) · [Svenska](PREAPPROVAL.sv.md) · [中文](PREAPPROVAL.zh.md)
+
 # Parking payment preapproval guide for AI agents
 
 How to arrange payment approval **before** an unattended parking buy, so

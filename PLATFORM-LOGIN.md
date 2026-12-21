@@ -1,3 +1,5 @@
+> **Language / Språk / 语言：** [English](PLATFORM-LOGIN.md) · [Svenska](PLATFORM-LOGIN.sv.md) · [中文](PLATFORM-LOGIN.zh.md)
+
 # Parking platform login guide for AI agents
 
 How to log in to Swedish parking platforms in a browser so an agent can

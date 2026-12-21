@@ -1,4 +1,6 @@
 name: parking_zone_point_check
 title: Parking zone point check
 description: Verify the exact parking zone at a GPS point, including roadside municipal zones and segment rules for today, before buying or extending a parking ticket.
+description_sv: Verifiera den exakta parkeringszonen vid en GPS-punkt, inklusive kommunala gatuzoner och sträckregler för i dag, innan du köper eller förlänger en parkeringsbiljett.
+description_zh: 在买或续停车票前，核实 GPS 点位处的确切停车区域，包括市政路边区域和今天的路段规则。
 category: Travel and local plans

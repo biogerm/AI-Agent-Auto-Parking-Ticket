@@ -1,3 +1,5 @@
+**English** · [Svenska](SKILL.sv.md) · [中文](SKILL.zh.md)
+
 <!-- Sanitized sharing copy: replace placeholders with your own details; never commit plates, addresses, Wi-Fi names, tokens or card details. -->
 
 # Parking zone point check

@@ -1,1 +1,99 @@
-{"_instructions":"Copy this file to places.json (outside any public repo) and replace every YOUR_* placeholder with your own details. Never commit your filled-in places.json, plate, home address, Wi-Fi name, tokens, or card details. Delete example entries you do not use.","buy_checklist":"Before buying: reverse-geocode the exact GPS point (house number, intersection, side of street); check the municipal roadside system and the exact segment regulation (service day, no-parking windows, time limit, resident rules); decide whether parking is allowed at that point now and until when; merge candidates from street name, adjacent streets, and the municipal zone system; a single address-search result is one candidate, never proof it is the only zone; if more than one candidate with different zone codes survives, ask the user to read the sign. If neutral sources (municipality, venue, operator pages, segment regulation) cannot identify the operator/zone code, check Parkster first, then Aimo, in the cloud browser; a match must correspond in name and location to the car park at the GPS point, same street is not enough. POI data is a clue for where a car park is, not evidence of who sells tickets there; verify operator and code on a platform or the sign. Height from the phone is the person's height, not the car's; it may exclude candidates but never creates a conflict by itself.","default_rule":{"abroad":"report_only_do_not_buy","anpr_or_postpay_garage":"do_not_prebuy","extend_by_changing_stop_time_never_rebuy":true,"extend_minutes":30,"multiple_candidates_with_different_zone_codes":"ask_user_to_read_the_sign","report_every_buy_and_extend":"place, platform, zone code, amount, valid until","single_purchasable_candidate":"buy_directly_do_not_ask","ticket_minutes":30,"wake_before_expiry_minutes":15},"duration_rules":[{"address":"YOUR_OFFICE_STREET","auto_extend":false,"label":"office","minutes":60,"note":"Example rule: buy exactly this long and do not auto-extend. Confirm the exact segment and zone code on the first real trigger.","parking":"roadside","rule":"fixed_duration"}],"event_rules":{"carplay_ssid":"YOUR_CARPLAY_WIFI_NAME","dedupe":"Same direction within 10 minutes counts once; an arrive within 5 minutes after depart at the same place is jitter, do not buy. Dedupe events by id and by type|timestamp|address signature.","direction_source":"CarPlay Wi-Fi SSID, not the automation trigger name","retain_raw_samples":"Keep every raw sample point (seq, lat, lng, elevation, pressure, time) in the aggregated event for troubleshooting; do not delete them after aggregation.","speed":"Acknowledge the event first, then check. Known places get an immediate conclusion; unknown places get a first report within about 2 minutes, before any deep check finishes.","ssid_absent_or_other":"arrive","ssid_present":"depart"},"free_places":[{"address":"YOUR_FREE_PLACE_STREET_OR_AREA","label":"YOUR_FREE_PLACE_LABEL","match_radius_m":100,"note":"Example: a place with free parking or your own rented space. Delete if unused.","rule":"never_buy"}],"home":{"address":"YOUR_HOME_STREET","label":"home","match_radius_m":150,"note":"Arrive events at home are reported only; no ticket is bought.","rule":"never_buy"},"known_zones":[{"city":"YOUR_CITY","note":"Municipal roadside zones often do not appear in an address search; look them up by tariff/zone system. Same tariff does not mean same zone code: street and off-street (tomtmark) codes can differ. Record the date you verified each code.","roadside":{"YOUR_TARIFF_NAME":"YOUR_ZONE_CODE"},"verified_on":"YYYY-MM-DD"}],"platform_dispatch":{"notes":"List only platforms where you have a verified account, your plate, and a saved payment method. Record per platform: login identity type (not the password), whether extend/stop was verified, service fees, and the date checked. Buy/extend/stop only in the cloud browser, never the phone browser.","order":["Parkster","Aimo","YOUR_OTHER_PLATFORM"]},"vehicle":{"note":"The plate tickets are bought for. Verify it is selected on the platform before every buy.","plate":"YOUR_PLATE"}}
+{
+  "_instructions": "Copy this file to places.json (outside any public repo) and replace every YOUR_* placeholder with your own details. Never commit your filled-in places.json, plate, home address, Wi-Fi name, tokens, or card details. Delete example entries you do not use.",
+  "_instructions_sv": "Kopiera den här filen till places.json (utanför alla publika repon) och ersätt varje YOUR_*-platshållare med dina egna uppgifter. Committa aldrig din ifyllda places.json, registreringsnummer, hemadress, Wi-Fi-namn, tokens eller kortuppgifter. Radera exempelposter du inte använder.",
+  "_instructions_zh": "把此文件复制为 places.json（放在任何公开仓库之外），并把每个 YOUR_* 占位符换成你自己的信息。切勿提交填好的 places.json、车牌、家庭地址、Wi-Fi 名、token 或银行卡信息。删掉你不用的示例条目。",
+  "buy_checklist": "Before buying: reverse-geocode the exact GPS point (house number, intersection, side of street); check the municipal roadside system and the exact segment regulation (service day, no-parking windows, time limit, resident rules); decide whether parking is allowed at that point now and until when; merge candidates from street name, adjacent streets, and the municipal zone system; a single address-search result is one candidate, never proof it is the only zone; if more than one candidate with different zone codes survives, ask the user to read the sign. If neutral sources (municipality, venue, operator pages, segment regulation) cannot identify the operator/zone code, check Parkster first, then Aimo, in the cloud browser; a match must correspond in name and location to the car park at the GPS point, same street is not enough. POI data is a clue for where a car park is, not evidence of who sells tickets there; verify operator and code on a platform or the sign. Height from the phone is the person's height, not the car's; it may exclude candidates but never creates a conflict by itself.",
+  "buy_checklist_sv": "Före köp: reversera geokoda den exakta GPS-punkten (husnummer, korsning, sida av gatan); kontrollera det kommunala gatuzonsystemet och den exakta sträckföreskriften (servicedag, förbudsfönster, tidsgräns, boenderegler); avgör om parkering är tillåten vid den punkten nu och till när; slå ihop kandidater från gatunamn, intilliggande gator och det kommunala zonsystemet; ett enda adressökningsresultat är en kandidat, aldrig bevis för att det är den enda zonen; om mer än en kandidat med olika zonkoder överlever, be användaren läsa skylten. Om neutrala källor (kommun, anläggning, operatörssidor, sträckföreskrift) inte kan identifiera operatören/zonkoden, kontrollera Parkster först, sedan Aimo, i cloud-browsern; en träff måste motsvara parkeringen vid GPS-punkten till namn och läge, samma gata räcker inte. POI-data är en ledtråd om var en parkering finns, inte bevis för vem som säljer biljetter där; verifiera operatör och kod på en plattform eller skylten. Höjden från telefonen är personens höjd, inte bilens; den kan utesluta kandidater men skapar aldrig ensam en konflikt.",
+  "buy_checklist_zh": "买票前：对确切 GPS 点位做反向地理编码（门牌号、路口、街道哪一侧）；核查市政路边体系和确切路段法规（servicedag、禁停时段、时限、居民规则）；判断该点位现在是否允许停车、允许到几点；合并来自街道名、相邻街道和市政区域体系的候选；单个地址搜索结果只是一个候选，绝不是它是唯一区域的证明；如果不止一个 zone code 不同的候选存活，请用户看牌子。如果中立来源（市政、场馆、运营商页面、路段法规）无法确定运营商/zone code，在云浏览器里先查 Parkster，再查 Aimo；匹配必须在名称和位置上与 GPS 点位处的停车场对应，同一条街不够。POI 数据是停车场在哪里的线索，不是那里谁售票的证据；在平台或牌子上验证运营商和代码。手机的高度是人的高度，不是车的；它可以排除候选，但绝不单独制造冲突。",
+  "default_rule": {
+    "abroad": "report_only_do_not_buy",
+    "anpr_or_postpay_garage": "do_not_prebuy",
+    "extend_by_changing_stop_time_never_rebuy": true,
+    "extend_minutes": 30,
+    "multiple_candidates_with_different_zone_codes": "ask_user_to_read_the_sign",
+    "report_every_buy_and_extend": "place, platform, zone code, amount, valid until",
+    "report_every_buy_and_extend_sv": "plats, plattform, zonkod, belopp, giltig till",
+    "report_every_buy_and_extend_zh": "地点、平台、zone code、金额、有效至几点",
+    "single_purchasable_candidate": "buy_directly_do_not_ask",
+    "ticket_minutes": 30,
+    "wake_before_expiry_minutes": 15
+  },
+  "duration_rules": [
+    {
+      "address": "YOUR_OFFICE_STREET",
+      "auto_extend": false,
+      "label": "office",
+      "minutes": 60,
+      "note": "Example rule: buy exactly this long and do not auto-extend. Confirm the exact segment and zone code on the first real trigger.",
+      "note_sv": "Exempelregel: köp exakt så länge och förläng inte automatiskt. Bekräfta den exakta sträckan och zonkoden vid första verkliga triggern.",
+      "note_zh": "示例规则：就买这么长，不要自动续。第一次真实触发时确认确切路段和 zone code。",
+      "parking": "roadside",
+      "rule": "fixed_duration"
+    }
+  ],
+  "event_rules": {
+    "carplay_ssid": "YOUR_CARPLAY_WIFI_NAME",
+    "dedupe": "Same direction within 10 minutes counts once; an arrive within 5 minutes after depart at the same place is jitter, do not buy. Dedupe events by id and by type|timestamp|address signature.",
+    "dedupe_sv": "Samma riktning inom 10 minuter räknas en gång; en arrive inom 5 minuter efter depart på samma plats är jitter, köp inte. Deduplicera händelser efter id och efter signaturen type|timestamp|address.",
+    "dedupe_zh": "同一方向 10 分钟内只算一次；depart 后 5 分钟内同地点 arrive 是抖动，不买。按 id 以及 type|timestamp|address 签名对事件去重。",
+    "direction_source": "CarPlay Wi-Fi SSID, not the automation trigger name",
+    "direction_source_sv": "CarPlay Wi-Fi-SSID, inte automationstriggerns namn",
+    "direction_source_zh": "CarPlay Wi-Fi SSID，不是自动化触发器名",
+    "retain_raw_samples": "Keep every raw sample point (seq, lat, lng, elevation, pressure, time) in the aggregated event for troubleshooting; do not delete them after aggregation.",
+    "retain_raw_samples_sv": "Behåll varje rå samplingspunkt (seq, lat, lng, höjd, tryck, tid) i den aggregerade händelsen för felsökning; radera dem inte efter aggregering.",
+    "retain_raw_samples_zh": "在聚合事件里保留每个原始采样点（seq、lat、lng、海拔、气压、时间）供排查；聚合后不要删掉。",
+    "speed": "Acknowledge the event first, then check. Known places get an immediate conclusion; unknown places get a first report within about 2 minutes, before any deep check finishes.",
+    "speed_sv": "Bekräfta händelsen först, kontrollera sedan. Kända platser får en omedelbar slutsats; okända platser får en första rapport inom cirka 2 minuter, före att någon djupkontroll är klar.",
+    "speed_zh": "先 ack 事件，再核查。已知地点立即给结论；未知地点约 2 分钟内先给首报，在任何深查完成之前。",
+    "ssid_absent_or_other": "arrive",
+    "ssid_present": "depart"
+  },
+  "free_places": [
+    {
+      "address": "YOUR_FREE_PLACE_STREET_OR_AREA",
+      "label": "YOUR_FREE_PLACE_LABEL",
+      "match_radius_m": 100,
+      "note": "Example: a place with free parking or your own rented space. Delete if unused.",
+      "note_sv": "Exempel: en plats med gratis parkering eller din egen hyrda plats. Radera om den inte används.",
+      "note_zh": "示例：免费停车的地点或你自己租的车位。不用就删掉。",
+      "rule": "never_buy"
+    }
+  ],
+  "home": {
+    "address": "YOUR_HOME_STREET",
+    "label": "home",
+    "match_radius_m": 150,
+    "note": "Arrive events at home are reported only; no ticket is bought.",
+    "note_sv": "Arrive-händelser hemma rapporteras bara; ingen biljett köps.",
+    "note_zh": "到家的 arrive 事件只报告；不买票。",
+    "rule": "never_buy"
+  },
+  "known_zones": [
+    {
+      "city": "YOUR_CITY",
+      "note": "Municipal roadside zones often do not appear in an address search; look them up by tariff/zone system. Same tariff does not mean same zone code: street and off-street (tomtmark) codes can differ. Record the date you verified each code.",
+      "note_sv": "Kommunala gatuzoner dyker ofta inte upp i en adressökning; slå upp dem via taxa-/zonsystemet. Samma taxa betyder inte samma zonkod: koder för gata och off-street (tomtmark) kan skilja sig åt. Anteckna datumet då du verifierade varje kod.",
+      "note_zh": "市政路边区域往往不会出现在地址搜索里；按 tariff/区域体系查。同 tariff 不等于同 zone code：街道与 off-street（tomtmark）代码可不同。记录每个代码的核实日期。",
+      "roadside": {
+        "YOUR_TARIFF_NAME": "YOUR_ZONE_CODE"
+      },
+      "verified_on": "YYYY-MM-DD"
+    }
+  ],
+  "platform_dispatch": {
+    "notes": "List only platforms where you have a verified account, your plate, and a saved payment method. Record per platform: login identity type (not the password), whether extend/stop was verified, service fees, and the date checked. Buy/extend/stop only in the cloud browser, never the phone browser.",
+    "notes_sv": "Lista bara plattformar där du har ett verifierat konto, ditt registreringsnummer och en sparad betalmetod. Anteckna per plattform: typ av inloggningsidentitet (inte lösenordet), om förläng/stopp verifierades, serviceavgifter och datumet för kontrollen. Köp/förläng/stoppa bara i cloud-browsern, aldrig telefonbrowsern.",
+    "notes_zh": "只列你有已核实账户、车牌和已存付款方式的平台。每个平台记录：登录身份类型（不是密码）、延长/停票是否已核实、服务费，以及核查日期。买/续/停只用云浏览器，绝不用手机浏览器。",
+    "order": [
+      "Parkster",
+      "Aimo",
+      "YOUR_OTHER_PLATFORM"
+    ]
+  },
+  "vehicle": {
+    "note": "The plate tickets are bought for. Verify it is selected on the platform before every buy.",
+    "note_sv": "Registreringsnumret som biljetter köps för. Verifiera att det är valt på plattformen före varje köp.",
+    "note_zh": "买票用的车牌。每次买票前核实平台上选中的是它。",
+    "plate": "YOUR_PLATE"
+  }
+}

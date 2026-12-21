@@ -1,3 +1,5 @@
+**中文** · [Svenska](PROMPT.sv.md) · [English](PROMPT.en.md)
+
 # Hook worker prompt — parkster-carplay-events
 
 Sanitized sharing copy. Create an event hook that polls
