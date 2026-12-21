@@ -15,8 +15,19 @@
 // fetched from Open-Meteo (centre + 50/100/200m x 8 directions, one call).
 // |phoneElev-ground| > 8m => likely inside/underground/hillside garage;
 // within 5m => roadside; spread>15m (steep terrain) lowers confidence.
+// v3.7: numeric params parsed tolerantly (Measurement text like
+// "33,5 m" / "1 009,5 hPa" from older Shortcuts), warmup pings ignored.
+// samplePoints: aggregated arrive events retain every raw sample
+// (seq/lat/lng/alt/elev/pressure/address/ssid/received) for troubleshooting;
+// pending_arrive is deleted on flush, so without this seq 1..5 are lost.
+function parseNum(v){
+  if(v==null) return null;
+  if(typeof v==="number") return v;
+  const t=String(v).replace(/\u2212/g,"-").replace(/[^0-9,.\-]/g,"").replace(",",".");
+  const n=parseFloat(t); return Number.isFinite(n)?n:null;
+}
 async function load(env){ const v=await env.EVENTS.get("events"); return v?JSON.parse(v):[]; }
-async function save(env,events){ const cutoff=Date.now()-86400000;
+async function save(env,events){ const cutoff=Date.now()-7*86400000; // keep 7d for troubleshooting
   const kept=events.filter(e=>Date.parse(e.received)>cutoff).slice(-100);
   await env.EVENTS.put("events",JSON.stringify(kept)); }
 
@@ -75,6 +86,11 @@ async function flushPending(env, pending){
     raw_lat:first.lat, raw_lng:first.lng, address:first.address||null,
     ssid:first.ssid||null, src:"location-v3", seq:5,
     method:est.method, backMeters:est.backMeters, samples:est.samples,
+    samplePoints:[...pending.samples].sort((a,b)=>a.seq-b.seq).map(x=>({
+      seq:x.seq, lat:x.lat??null, lng:x.lng??null, alt:x.alt??null,
+      elev:x.elev??null, pressure:x.pressure??null,
+      address:x.address||null, ssid:x.ssid||null,
+      received:x.received||x.ts||null})),
     walkDirDeg:est.walkDirDeg??null,
     phoneElev, pressure, groundElev:ground?.center??null,
     groundMin:ground?.min??null, groundMedian:ground?.median??null,
@@ -91,14 +107,16 @@ export default {
     if (url.pathname === "/health") return json({ ok: true });
     if (req.method === "GET" && url.pathname === "/ping") {
       if (url.searchParams.get("k") !== env.EVENT_TOKEN) return json({ error: "unauthorized" }, 401);
+      if (url.searchParams.get("src")==="warmup" || parseInt(url.searchParams.get("seq"))<0)
+        return json({ ok:true, warmup:true });
       const type = url.searchParams.get("type");
       if (!["arrive", "depart"].includes(type)) return json({ error: "bad type" }, 400);
       const event = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,8), type,
-        lat: parseFloat(url.searchParams.get("lat"))||null,
-        lng: parseFloat(url.searchParams.get("lng"))||null,
-        alt: parseFloat(url.searchParams.get("alt"))||null,
-        elev: url.searchParams.get("elev")?parseFloat(url.searchParams.get("elev")):null,
-        pressure: url.searchParams.get("pressure")?parseFloat(url.searchParams.get("pressure")):null,
+        lat: parseNum(url.searchParams.get("lat")),
+        lng: parseNum(url.searchParams.get("lng")),
+        alt: parseNum(url.searchParams.get("alt")),
+        elev: parseNum(url.searchParams.get("elev")),
+        pressure: parseNum(url.searchParams.get("pressure")),
         address: url.searchParams.get("street")||null,
         ssid: url.searchParams.get("ssid")||null,
         src: url.searchParams.get("src")||null, seq: parseInt(url.searchParams.get("seq"))||0,
@@ -128,8 +146,8 @@ export default {
       const body = await req.json().catch(() => null);
       if (!body || !["arrive","depart"].includes(body.type)) return json({ error: "bad type" }, 400);
       const event = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,8), type: body.type,
-        lat: body.lat??null, lng: body.lng??null, alt: body.alt??null,
-        elev: body.elev??null, pressure: body.pressure??null,
+        lat: parseNum(body.lat), lng: parseNum(body.lng), alt: parseNum(body.alt),
+        elev: parseNum(body.elev), pressure: parseNum(body.pressure),
         address: body.address??null, ssid: body.ssid??null,
         src: body.src??null, seq: body.seq??0,
         ts: body.ts??new Date().toISOString(), received: new Date().toISOString(), acked: false };
