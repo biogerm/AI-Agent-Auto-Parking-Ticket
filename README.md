@@ -26,7 +26,7 @@ CarPlay 连接/断开
 |---|---|
 | `worker.js` | Cloudflare Worker 全部后端（聚合、逆推、高度判定、事件队列） |
 | `backtrack.js` | 逆推算法的独立参考实现（worker.js 内已含同逻辑） |
-| `AI-Agent-Auto-Parking-Ticket-v4.1.shortcut` | 快捷指令（未签名，导入前需签名，见下） |
+| `AI-Agent-Auto-Parking-Ticket-v4.1.shortcut` | 快捷指令（未签名，导入前需签名，见下；二进制文件不随本仓库文本推送，见 RoutineHub 发布页） |
 | `build_shortcut.py` | 由上一版生成当前版的构建脚本（改名+版权头） |
 | `Parkster-Connect.shortcut` / `Parkster-Disconnect-Test.shortcut` | 早期单点版 / 触发器测试版（保留参考） |
 
