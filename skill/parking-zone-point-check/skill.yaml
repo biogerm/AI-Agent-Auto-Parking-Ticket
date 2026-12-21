@@ -1,0 +1,4 @@
+name: parking_zone_point_check
+title: Parking zone point check
+description: Verify the exact parking zone at a GPS point, including roadside municipal zones and segment rules for today, before buying or extending a parking ticket.
+category: Travel and local plans

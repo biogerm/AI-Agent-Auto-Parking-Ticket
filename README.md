@@ -29,6 +29,11 @@ CarPlay 连接/断开
 | `AI-Agent-Auto-Parking-Ticket-v4.2.shortcut` | 快捷指令（未签名，导入前需签名，见下；二进制文件不随本仓库文本推送，见 RoutineHub 发布页） |
 | `build_shortcut.py` | 由上一版生成当前版的构建脚本（改名+版权头） |
 | `Parkster-Connect.shortcut` / `Parkster-Disconnect-Test.shortcut` | 早期单点版 / 触发器测试版（保留参考） |
+| `skill/parking-zone-point-check/` | agent skill：点位级候选核查（路边/停车场分开、路段规则、查不到运营商时 Parkster → Aimo 备选、单一候选直接买、云浏览器） |
+| `hook/parkster-carplay-events.sh` + `hook/PROMPT.md` | 事件 hook：30 秒轮询 Worker、id+签名去重、ack；PROMPT.md 是唤醒 worker 的完整指令（占位符版） |
+| `PLATFORM-LOGIN.md` | 各停车平台登录指南（云浏览器、身份陷阱、首次设置清单） |
+| `PREAPPROVAL.md` | 付款预批准流程（提前批准、不用在买票时等批准卡） |
+| `places.example.json` | 已知地点配置模板（复制为 places.json 填自己的；必填只有车牌和家，其余可选；填好的不要提交） |
 
 **快捷指令 iCloud 链接（v4.2，已签名，点开直接导入）：
 https://www.icloud.com/shortcuts/a35255ec4de74cfb94dd25e15cc96b78**
@@ -124,9 +129,12 @@ Get Barometric Pressure、网络请求各弹一次 Always Allow，选允许。
 数值参数容错解析（`33,5 m`、`1 009,5 hPa` 这类带单位文本也能读）。
 
 聚合后事件字段：`id, type, lat, lng, alt, street, ssid, src, seq,
-samples, method(single|stationary|backtrack), backMeters, walkDirDeg,
+samples, samplePoints[{seq,lat,lng,alt,elev,pressure,address,ssid,received}],
+method(single|stationary|backtrack), backMeters, walkDirDeg,
 phoneElev, pressure, groundElev, groundMin/Median/Max, groundSpread,
 heightDiff, heightVerdict, heightConfidence, received`。
+`samplePoints` 保留全部原始采样点（聚合后暂存会被删，不留就没法
+troubleshoot 轨迹/逆推）；事件在 KV 保留 7 天（最多 100 条）。
 
 高度判定：`phoneElev` 是气压计海拔中位数；`groundElev` 是 Open-Meteo
 在逆推车位点查的地面高程（中心 + 50/100/200 m 八方向半径采样，一次调用）。
