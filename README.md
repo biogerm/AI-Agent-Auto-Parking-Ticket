@@ -1,123 +1,175 @@
-# CarPlay 自动停车票：到达自动买、离开自动停
+# AI Agent Auto Parking Ticket — CarPlay 触发，AI agent 自动买停车票
 
-上车下车不用掏手机：CarPlay 触发 iPhone 快捷指令，把位置发到你自己的
-Cloudflare Worker，再由你的 AI agent（或你自己的脚本）判断买哪张票、
-买多久、能不能续。
+Copyright (c) 2026 biogerm. All rights reserved.
 
-## 原理
+上车下车不用掏手机：CarPlay 连接/断开触发 iPhone 快捷指令，采样
+位置与高度发到**你自己的** Cloudflare Worker，你的 AI agent（或你自己的
+脚本）轮询事件，判断买哪张票、买多久、要不要续，离开时自动停票。
 
-1. iPhone 个人自动化：CarPlay 连接时触发。
-   - 注意：很多无线 CarPlay 盒子上「断开时」触发器不工作，
-     「连接时」在连接和断开时都会触发。所以只用连接触发器，
-     靠 Wi-Fi 名判断方向：连着车载 Wi-Fi = 出发，不是 = 到达停车。
-2. 快捷指令等 5 秒让 Wi-Fi 稳定，查 Wi-Fi 名 + GPS + 街道，
-   GET 请求发到你的 Worker：`/ping?type=arrive|depart&src=connect&lat=&lng=&ssid=&street=`
-3. Worker 把事件存进 KV；你的 agent/脚本轮询 `/events`，
-   收到 arrive 后查停车规则、找区域代码、买票并自动续，
-   收到 depart 后结束。处理完调 `/ack`。
+```
+CarPlay 连接/断开
+  → iPhone 自动化 (手动建, 见下)
+  → 快捷指令 AI-Agent-Auto-Parking-Ticket
+      等5秒 → 读Wi-Fi名判方向 → Best精度采样(到达6点/出发1点)
+      每点: lat/lng + GPS高度 + 气压计海拔/气压 + 街道 + SSID + seq
+      → GET {Worker}/ping?k=TOKEN&type=arrive|depart&src=location-v3&seq=0..5&...
+  → Cloudflare Worker (worker.js) + KV
+      arrive 6点聚合 → 行走方向逆推20m估车位 → 查地面高程 → 1条事件
+  → 你的 AI agent / 脚本 轮询 GET /events (Bearer TOKEN)
+      查规则找候选 → 唯一候选直接买 / 多候选问车主 → 30分钟票自动续
+      depart → 停票; 处理完 POST /ack {id}
+```
+
+## 仓库文件
+
+| 文件 | 作用 |
+|---|---|
+| `worker.js` | Cloudflare Worker 全部后端（聚合、逆推、高度判定、事件队列） |
+| `backtrack.js` | 逆推算法的独立参考实现（worker.js 内已含同逻辑） |
+| `AI-Agent-Auto-Parking-Ticket-v4.1.shortcut` | 快捷指令（未签名，导入前需签名，见下） |
+| `build_shortcut.py` | 由上一版生成当前版的构建脚本（改名+版权头） |
+| `Parkster-Connect.shortcut` / `Parkster-Disconnect-Test.shortcut` | 早期单点版 / 触发器测试版（保留参考） |
+
+RoutineHub 发布页：[Parkster CarPlay Auto Parking](https://routinehub.co/shortcut/27352/)、
+[CarPlay Disconnect Trigger Test](https://routinehub.co/shortcut/27353/)。
 
 ## 你需要准备
 
 - iPhone（iOS 16+）+ CarPlay（原厂或无线盒子）
+- 免费 [Actions app](https://apps.apple.com/app/actions/id1586435171)（Sindre Sorhus）：
+  原生快捷指令读不了气压计，高度靠它的 Get Elevation / Get Barometric Pressure。
+  装好打开一次，允许 Motion & Fitness。
 - Cloudflare 免费账号（Worker + KV 免费额度足够）
-- Parkster 账号（或你当地的停车 app）
+- 停车 app 账号（如 Parkster；或你当地的）
 - 一个能轮询事件并操作网页的 AI agent，或你自己的脚本
 
 ## 第一步：部署 Worker
 
-1. Cloudflare 控制台 → Workers & Pages → 创建 KV 命名空间，名字随意（如 `parkster-events`）。
-2. 创建 Worker，把本包 `worker.js` 的内容粘进去部署。
-3. Worker 设置 → 变量：绑定 KV，变量名 `EVENTS`；添加 Secret `EVENT_TOKEN`，
-   值自己生成一串随机字符（如 `openssl rand -hex 16`）。
-4. 记下 Worker 地址，如 `https://parkster-events.你的子域.workers.dev`，
-   浏览器打开 `/health` 应返回 `{"ok":true}`。
+1. Cloudflare 控制台 → Workers & Pages → 创建 KV 命名空间（如 `parkster-events`）。
+2. 创建 Worker，把 `worker.js` 内容粘进去部署。
+3. Worker → Settings → Variables：绑定 KV，变量名 `EVENTS`；
+   添加 Secret `EVENT_TOKEN`，值自己生成：`openssl rand -hex 16`。
+4. 记下地址 `https://parkster-events.你的子域.workers.dev`，
+   打开 `/health` 应返回 `{"ok":true}`。
 
-## 第二步：从 RoutineHub 安装快捷指令
+事件都存在单个 KV key `events`（轮询 = 1 次 KV read，省免费额度）；
+arrive 采样暂存 `pending_arrive`，聚合后删除。
 
-两个快捷指令在 RoutineHub 发布：[Parkster CarPlay Auto Parking](https://routinehub.co/shortcut/27352/)、[CarPlay Disconnect Trigger Test](https://routinehub.co/shortcut/27353/)，
-点 Get Shortcut 导入。导入时会依次问你 Worker 地址、EVENT_TOKEN
-（正式版还问车载 Wi-Fi 名），按文末「导入时要填什么」填，
-不用手动改任何占位符。
+## 第二步：签名并导入快捷指令
 
-- **Parkster CarPlay Auto Parking**：正式版，只做一件事——等 5 秒、查 Wi-Fi 名
-  和位置、判断 depart/arrive、发事件。无第三方依赖。
-- **CarPlay Disconnect Trigger Test**：纯测试版，只发事件+弹通知，
-  验证你的「断开时」触发器灵不灵，不挂业务逻辑。
+未签名 `.shortcut` 不能导入。在 Mac 上签名（文件名按实际路径调整）：
 
-## 第三步：建自动化（触发器不能导入，必须手动建）
+```bash
+shortcuts sign --mode anyone --input AI-Agent-Auto-Parking-Ticket-v4.1.shortcut --output AI-Agent-Auto-Parking-Ticket-v4.1-signed.shortcut
+```
 
-快捷指令 app → 自动化 → + → CarPlay：
-- 连接时 → 立即运行 → 运行快捷指令「Parkster-Connect」
-- 再建一条：断开时 → 立即运行 → 运行「Parkster-Disconnect-Test」（测试用）
+把 signed 文件传到 iPhone 打开导入。导入时依次问三项，**不用导入后再改占位符**：
 
-定位权限：设置 → 隐私与安全性 → 定位服务 → 快捷指令，给「使用 App 期间」或「始终」。
-锁屏状态下自动化照常触发，发事件没问题；打开 app 那步会等解锁。
+1. **Worker 地址**：形如 `https://parkster-events.你的子域.workers.dev`，
+   不要带结尾斜杠、**不要带 `/event`**（带了会 401 unauthorized）。
+2. **EVENT_TOKEN**：与 Worker Secret 同一串。两边不一致事件被拒。
+3. **车载 Wi-Fi 名**：连上车后 iPhone 设置 → Wi-Fi 里当前连接的名字。
 
-## 第四步：事件处理方（agent/脚本）规则建议
+三项都是多行文本框，粘贴带换行没关系：快捷指令会 strip 空白/尾斜杠。
+打开快捷指令第一项是版权/项目信息文本（不执行），其后三项才是上面三个值。
 
-- 到家不买票；坐标不在本国只报告不买（国外租车车牌/区域都对不上）。
-- 买之前预检：最大停车时长、禁停时段（如斯德哥尔摩 servicedag 扫街日）、
-  每日封顶。有硬性限制不能续的，提前提醒车主最长能停到几点。
-- 策略：每次买 30 分钟，快到期自动续，直到 depart。
-  Parkster 按实际停车时间收费，短买续着走不亏；
-  私人账号无服务费（Komplett 每笔 +5 kr，别开）。
-- 紧挨多个收费区（路边+私人停车场）无法唯一确定时问车主，不猜。
-- 每次买票/续票后提醒车主：地点、区域、金额、买到几点；
-  车主说某地不用买/只买固定时长，记住地点下次照办。
-- 事件过期（>15 分钟）、字段为空、连续两个 arrive：只报告不买。
+**首次手动运行一次**完成授权：Wi-Fi、定位、Get Elevation、
+Get Barometric Pressure、网络请求各弹一次 Always Allow，选允许。
+采样在 Repeat 循环里共用一组动作，所以每类只弹一次；
+第二次运行应零弹窗。验收：Worker 收到 `samples=6` 且
+`phoneElev`/`pressure` 非空的 arrive 事件（在家手动跑判 arrive 正常）。
+
+## 第三步：配置 trigger（自动化不能导入，必须手动建一次）
+
+快捷指令 app → 自动化 → `+` → CarPlay：
+
+1. 选 **Is Connected or Disconnected**（连接或断开都触发）。
+   没有这一项的系统版本：建两条，Connects 和 Disconnects 各一条，
+   都指向同一个快捷指令。
+2. 选 **Run Immediately（立即运行）**，关掉 Notify When Run（运行时通知）。
+3. 动作选 **Run Shortcut → AI-Agent-Auto-Parking-Ticket-v4.1**（你导入的名字）。
+
+注意：
+
+- **触发器名字不代表方向。** 无线 CarPlay 盒子上 Disconnects 可能不响、
+  Connects 在连接和断开时都响。方向由快捷指令读 Wi-Fi 名判断：
+  精确等于车载 Wi-Fi 名 = 出发（采 1 点）；空 SSID 或其他 Wi-Fi = 到达
+  （采 6 点）。空 SSID 绝不能判出发——没连任何 Wi-Fi 到达时 SSID 本来就空。
+- 旧的单点版/测试版自动化建过的话，把它们关掉，避免重复发事件；
+  快捷指令本身可留着。
+- 定位权限：设置 → 隐私与安全性 → 定位服务 → 快捷指令，
+  给「使用 App 期间」或「始终」。锁屏下自动化照常触发发事件。
+
+## 事件协议（agent / 脚本对接）
+
+| 接口 | 鉴权 | 说明 |
+|---|---|---|
+| `GET /ping?k=TOKEN&type=arrive\|depart&src=location-v3&seq=&lat=&lng=&alt=&elev=&pressure=&ssid=&street=` | query `k` | 快捷指令逐点发；arrive seq 0–5 |
+| `POST /event` `{type,lat,lng,address,ts}` | Bearer | 通用事件入口（旧版/脚本用） |
+| `GET /events` | Bearer | 待处理事件数组；顺带 flush 超时未聚合的采样 |
+| `POST /ack` `{id}` | Bearer | 处理完确认，事件移出队列 |
+| `GET /health` | 无 | `{"ok":true}` |
+
+聚合规则：`src=location-v3` 的 arrive 点先暂存，seq 5 到齐（或 30 秒超时）
+才发出**一条** arrive。6 点做最小二乘行走方向，沿反方向逆推 20 m 估车位
+（CarPlay 断开时人已走出约 10–20 m，加快捷指令开头 5 秒 Wi-Fi 稳定期）。
+静止（速度 <0.5 m/s）不逆推。`seq<0` / `src=warmup` 直接忽略。
+数值参数容错解析（`33,5 m`、`1 009,5 hPa` 这类带单位文本也能读）。
+
+聚合后事件字段：`id, type, lat, lng, alt, street, ssid, src, seq,
+samples, method(single|stationary|backtrack), backMeters, walkDirDeg,
+phoneElev, pressure, groundElev, groundMin/Median/Max, groundSpread,
+heightDiff, heightVerdict, heightConfidence, received`。
+
+高度判定：`phoneElev` 是气压计海拔中位数；`groundElev` 是 Open-Meteo
+在逆推车位点查的地面高程（中心 + 50/100/200 m 八方向半径采样，一次调用）。
+`|heightDiff| > 8 m` → `indoor_likely`（楼内/地下/山体停车楼）；
+`≤ 5 m` → `roadside_likely`；中间 `uncertain`。`groundSpread > 15 m`
+说明地形陡（如悬崖边停车楼），`heightConfidence=low`。
+
+⚠️ 高度是**手机（人）**的高度，不一定是车的：车停路边、人上楼后
+Wi-Fi 才断，高度差会很大。高度只用来在多个候选之间**排除**，
+不单独定案，更不能因为高度判楼内就去问车主。
+
+## 第四步：agent 买票规则（建议，照此实现）
+
+1. **唯一候选直接买，不问。** 先做点位级核查：GPS 反查确切路段/门牌、
+   市政路边体系与该路段规则（禁停日/扫街日 servicedag、限时、居民区）、
+   停车平台三路搜索（街道名、相邻街道、市政区域代码）合并候选。
+   地址搜索只有一个结果不算唯一——路边停车用地址搜不到。
+2. **多个候选或路段不确定才问车主**，列清每个候选的确切位置与规则区别；
+   高度/已知地点表用来排除候选，排除到只剩一个就直接买。
+3. 到家不买；坐标在国外只报告不买（租车车牌/区域对不上）。
+4. 策略：每次买 30 分钟，**到期前 15 分钟唤醒续票**（延长同一张，
+   不要重买——有些平台每张新票收服务费、延长不收），链式续到 depart；
+   depart 停票。不能延长/有最大时长/禁停时段的，提前提醒最长停到几点。
+5. 每次买/续/停后报告：地点、区域代码、金额、买到几点。
+   车主说某地不用买/只买固定时长，记进地点表下次照办。
+6. 事件过期（>15 分钟）、字段为空、连续两个 arrive：只报告不买。
+7. 商场 ANPR 停车场（免费时长 + 事后付）不要预买，只提醒事后付期限。
 
 斯德哥尔摩查禁停/允许停车可用开放 API（无需 key）：
 `https://openparking.stockholm.se/LTF-Tolken/v1/servicedagar/within?radius=100&lat=..&lng=..&outputFormat=json`
 （`ptillaten` 为允许停车路段。）
 
-## 已知坑
+## 已知坑（都是真机踩过的）
 
-- 「断开时」触发器在部分无线盒子上永远不触发，连接触发器连接/断开都响——
-  这就是靠 Wi-Fi 名判断方向的原因。先用测试版验证你的车。
-- Parkster 条款：部分停车场必须预选时长、不能延长；现场标志优先于 app 信息；
-  选错区域/车牌的罚单由车主承担。自动化买票前先确认区域唯一。
-- Parkster 没有公开 API，买票靠网页/App 操作；替别人保管账号买票不可取，
-  这套方案是每人部署自己的 Worker + 自己的 agent。
+- Worker 地址带 `/event` 或 token 两边不一致 → 每点弹 `error unauthorized`。
+- Measurement 输出带单位和空格（`33,5 m`），原样拼 URL 会让请求发不出去；
+  快捷指令已清洗，Worker 也容错解析。街道/SSID 含空格必须 URL Encode。
+- Repeat 序号用 `Repeat Index` 变量；引用 End Repeat 的输出拿到的是
+  每轮返回值列表，会弹 Choose an item 且序号算错。
+- Actions 动作标识符是 `com.sindresorhus.Actions.GetElevation` /
+  `GetBarometricPressure`（**无 Intent 后缀**），且 AppIntentDescriptor
+  必须是完整字典，空字符串会让 Mac 签名崩溃。别猜第三方标识符，
+  从真机导出的动作里读。
+- 导入问题只能挂在顶部 Text 动作上；挂在条件动作参数上 iOS 不显示。
+- 授权按快捷指令存，单独的预热快捷指令不能替正式版预授权；
+  重复采样放 Repeat 循环共用一组动作，首跑每类只弹一次。
+- Parkster 无公开 API，买票靠网页/App 操作；条款规定选错区域/车牌
+  罚单由车主承担，现场标志优先于 app 信息。本方案每人部署自己的
+  Worker + 自己的 agent，不替别人保管账号买票。
 
 ## 免责
 
 自用折腾方案，买错票/漏买的罚单自己承担。先手动验证几次再全自动。
-
-## 导入时要填什么（Import Questions）
-
-两个快捷指令导入时会依次问你，不用手动改占位符：
-
-1. **Worker 地址**：部署 `worker.js` 后 Cloudflare 给的地址，
-   形如 `https://parkster-events.你的子域.workers.dev`，不要带结尾斜杠。
-2. **EVENT_TOKEN**：自己生成一串随机字符当口令。生成方法任选：
-   - 终端：`openssl rand -hex 16`
-   - 或随便敲一长串字母数字（至少 16 位，别用生日/密码）。
-   填进导入问题后，把**同一串**设为 Worker 的 Secret `EVENT_TOKEN`
-   （Cloudflare 控制台 → 你的 Worker → Settings → Variables and Secrets）。
-   两边不一致事件会被拒（401）。
-3. **车载 Wi-Fi 名**（仅正式版）：连上车后 iPhone 设置 → Wi-Fi 里
-   当前连接的名字，靠它判断出发/到达。
-
-## v3 定位精度（2026-12-20）
-
-单独的定位快捷指令只做一件事：触发后 Best 精度连续采样。
-到达（Wi-Fi 不是车载名）时每 3 秒采一点、共 6 点（经纬度+高度+街道+seq），
-逐点发 Worker；出发采 1 点。旧快捷指令可保留，两个 CarPlay 自动化同时触发不冲突。
-
-为什么：CarPlay 断开时人已走出约 10–20 米，单点定位偏在行走方向上。
-后台用 `backtrack.js` 对 6 点做最小二乘行走方向，沿反方向回推 15 米估车位，
-高度区分停车楼楼层/露天/路边。Worker v3 存 seq/alt，旧版兼容。
-
-## v3.2 气压高度（2026-12-21）
-
-定位快捷指令每点多采两个数：Actions app 的 Get Elevation（气压计海拔，米）
-和 Get Barometric Pressure（hPa），随 `elev=`/`pressure=` 发 Worker。
-**依赖免费 Actions app**（Sindre Sorhus），装好打开一次、允许 Motion & Fitness；
-原生快捷指令读不了气压计，GPS Altitude 室内为空。
-
-Worker 聚合时对逆推车位点查 Open-Meteo 地面高程（中心 + 50/100/200m 八方向
-半径采样，一次调用），事件多带 `phoneElev/pressure/groundElev/groundSpread/
-heightDiff/heightVerdict/heightConfidence`。判据：手机海拔与地面差绝对值 >8m
-→ `indoor_likely`（楼内/地下/山体停车楼）；≤5m → `roadside_likely`；中间
-`uncertain`。半径 spread >15m 说明地形陡（如悬崖边停车楼），置信降为 low，
-结合已知地点表用，不单独定案。
