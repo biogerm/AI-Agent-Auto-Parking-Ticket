@@ -35,8 +35,6 @@ CarPlay 连接/断开
 | `worker.js` | Cloudflare Worker 全部后端（聚合、逆推、高度判定、事件队列） |
 | `backtrack.js` | 逆推算法的独立参考实现（worker.js 内已含同逻辑） |
 | `AI-Agent-Auto-Parking-Ticket-v4.2.shortcut` | 快捷指令（未签名，导入前需签名，见下；二进制文件不随本仓库文本推送，见 RoutineHub 发布页） |
-| `build_shortcut.py` | 由上一版生成当前版的构建脚本（改名+版权头） |
-| `Parkster-Connect.shortcut` / `Parkster-Disconnect-Test.shortcut` | 早期单点版 / 触发器测试版（保留参考） |
 | `skill/parking-zone-point-check/` | agent skill：点位级候选核查（路边/停车场分开、路段规则、查不到运营商时 Parkster → Aimo 备选、单一候选直接买、云浏览器） |
 | `hook/parkster-carplay-events.sh` + `hook/PROMPT.md` | 事件 hook：30 秒轮询 Worker、id+签名去重、ack；PROMPT.md 是唤醒 worker 的完整指令（占位符版） |
 | `PLATFORM-LOGIN.md` | 各停车平台登录指南（云浏览器、身份陷阱、首次设置清单） |

@@ -38,8 +38,6 @@ CarPlay ansluter / kopplas från
 | `worker.js` | Hela Cloudflare Worker-backend (aggregering, bakåträkning, höjdbedömning, händelsekö) |
 | `backtrack.js` | Fristående referensimplementation av bakåträkningsalgoritmen (samma logik finns i worker.js) |
 | `AI-Agent-Auto-Parking-Ticket-v4.2.shortcut` | Genvägen (osignerad; måste signeras före import, se nedan; binärfilen pushas inte med repots text, se RoutineHub-sidan) |
-| `build_shortcut.py` | Byggskript som genererar den aktuella versionen från föregående (namnbyte + copyright-header) |
-| `Parkster-Connect.shortcut` / `Parkster-Disconnect-Test.shortcut` | Tidig enpunktsversion / triggertestversion (behållna som referens) |
 | `skill/parking-zone-point-check/` | Agent-skill: kandidatkontroll på punktnivå (gatuparkering/parkeringsplats separat, regler för gatusträckor, Parkster → Aimo som reserv när ingen operatör hittas, köp direkt vid en enda kandidat, molnwebbläsare) |
 | `hook/parkster-carplay-events.sh` + `hook/PROMPT.md` | Händelse-hook: pollar Workern var 30:e sekund, deduplicerar på id+signatur, ackar; PROMPT.md är den fullständiga instruktionen för att väcka workern (platshållarversion) |
 | `PLATFORM-LOGIN.md` | Inloggningsguide för varje parkeringsplattform (molnwebbläsare, identitetsfällor, checklista för första inställningen) |

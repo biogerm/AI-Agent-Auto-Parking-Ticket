@@ -38,8 +38,6 @@ CarPlay connects / disconnects
 | `worker.js` | The entire Cloudflare Worker backend (aggregation, backtracking, altitude judgement, event queue) |
 | `backtrack.js` | Standalone reference implementation of the backtracking algorithm (the same logic is included in worker.js) |
 | `AI-Agent-Auto-Parking-Ticket-v4.2.shortcut` | The Shortcut (unsigned; must be signed before import, see below; the binary is not pushed with this repository's text, see the RoutineHub page) |
-| `build_shortcut.py` | Build script that generates the current version from the previous one (rename + copyright header) |
-| `Parkster-Connect.shortcut` / `Parkster-Disconnect-Test.shortcut` | Early single-point version / trigger test version (kept for reference) |
 | `skill/parking-zone-point-check/` | Agent skill: point-level candidate checking (kerbside/parking-lot separation, street-segment rules, Parkster → Aimo fallback when no operator can be found, buy directly on a single candidate, cloud browser) |
 | `hook/parkster-carplay-events.sh` + `hook/PROMPT.md` | Event hook: polls the Worker every 30 seconds, deduplicates by id+signature, acks; PROMPT.md is the complete instruction for waking the worker (placeholder version) |
 | `PLATFORM-LOGIN.md` | Login guide for each parking platform (cloud browser, identity traps, first-time setup checklist) |
